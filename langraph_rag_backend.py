@@ -25,9 +25,11 @@ load_dotenv()
 # 1. LLM + embeddings
 # -------------------
 # Official free-tier replacement for gemini-2.5-flash:
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
+llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash-lite",
+    transport="rest",
+)
 embeddings = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001")
-
 # -------------------
 # 2. PDF retriever store (per thread)
 # -------------------
