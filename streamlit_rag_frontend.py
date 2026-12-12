@@ -16,6 +16,21 @@ def generate_thread_id():
     return uuid.uuid4()
 
 
+def _extract_text(content) -> str:
+    """Normalize string or content-block list responses from Gemini into plain text."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                parts.append(block.get("text", ""))
+        return "".join(parts)
+    return ""
+
+
 def reset_chat():
     thread_id = generate_thread_id()
     st.session_state["thread_id"] = thread_id
@@ -136,7 +151,9 @@ if user_input:
                         )
 
                 if isinstance(message_chunk, AIMessage):
-                    yield message_chunk.content
+                    text = _extract_text(message_chunk.content)
+                    if text:
+                        yield text
 
         ai_message = st.write_stream(ai_only_stream())
 
@@ -164,8 +181,13 @@ if selected_thread:
 
     temp_messages = []
     for msg in messages:
+        if isinstance(msg, ToolMessage):
+            continue
+        text = _extract_text(msg.content)
+        if not text:
+            continue
         role = "user" if isinstance(msg, HumanMessage) else "assistant"
-        temp_messages.append({"role": role, "content": msg.content})
+        temp_messages.append({"role": role, "content": text})
     st.session_state["message_history"] = temp_messages
     st.session_state["ingested_docs"].setdefault(str(selected_thread), {})
     st.rerun()
