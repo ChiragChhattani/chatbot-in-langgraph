@@ -43,13 +43,26 @@ os.environ["GOOGLE_API_KEY"] = api_key
 llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash-lite",
     google_api_key=api_key,
-    max_retries=1,
-    timeout=30,
+    max_retries=3,
+    timeout=60,
 )
 embeddings = GoogleGenerativeAIEmbeddings(
     model="gemini-embedding-001",
     google_api_key=api_key,
 )
+
+
+def _clean_text(text: str) -> str:
+    """Strip null bytes and invalid Unicode characters from extracted PDF text."""
+    if not text:
+        return ""
+    return (
+        text.replace("\x00", "")
+        .encode("utf-8", errors="ignore")
+        .decode("utf-8", errors="ignore")
+        .strip()
+    )
+
 
 # -------------------
 # 2. PDF retriever store (per thread)
@@ -81,11 +94,15 @@ def ingest_pdf(file_bytes: bytes, thread_id: str, filename: Optional[str] = None
     try:
         loader = PyPDFLoader(temp_path)
         docs = loader.load()
+        for doc in docs:
+            doc.page_content = _clean_text(doc.page_content)
 
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000, chunk_overlap=200, separators=["\n\n", "\n", " ", ""]
         )
-        chunks = splitter.split_documents(docs)
+        chunks = [c for c in splitter.split_documents(docs) if c.page_content.strip()]
+        if not chunks:
+            raise ValueError("No readable text found in the uploaded PDF.")
 
         vector_store = FAISS.from_documents(chunks, embeddings)
         retriever = vector_store.as_retriever(
@@ -176,13 +193,13 @@ def rag_tool(query: str, thread_id: Optional[str] = None) -> dict:
         }
 
     result = retriever.invoke(query)
-    context = [doc.page_content for doc in result]
-    metadata = [doc.metadata for doc in result]
+    context = [_clean_text(doc.page_content) for doc in result]
+    pages = [doc.metadata.get("page", 0) + 1 for doc in result]
 
     return {
         "query": query,
         "context": context,
-        "metadata": metadata,
+        "pages": pages,
         "source_file": _THREAD_METADATA.get(str(thread_id), {}).get("filename"),
     }
 
