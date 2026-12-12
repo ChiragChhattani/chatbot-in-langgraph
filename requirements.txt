@@ -12,4 +12,4 @@ langgraph-checkpoint-sqlite
 langgraph-prebuilt
 faiss-cpu
 pypdf
-duckduckgo-search
+ddgs
