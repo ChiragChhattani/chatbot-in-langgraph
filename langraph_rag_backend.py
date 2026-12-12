@@ -21,15 +21,37 @@ import requests
 
 load_dotenv()
 
+api_key = os.getenv("GOOGLE_API_KEY")
+if not api_key:
+    try:
+        import streamlit as st
+        api_key = st.secrets.get("GOOGLE_API_KEY")
+    except Exception:
+        pass
+
+if not api_key:
+    raise ValueError(
+        'GOOGLE_API_KEY is missing. Add GOOGLE_API_KEY = "AIza..." in Streamlit Cloud -> Manage app -> Settings -> Secrets.'
+    )
+
+api_key = api_key.strip()
+os.environ["GOOGLE_API_KEY"] = api_key
+
 # -------------------
 # 1. LLM + embeddings
 # -------------------
-# Official free-tier replacement for gemini-2.5-flash:
 llm = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash-lite",
+    google_api_key=api_key,
     transport="rest",
+    max_retries=1,
+    timeout=30,
 )
-embeddings = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001")
+embeddings = GoogleGenerativeAIEmbeddings(
+    model="gemini-embedding-001",
+    google_api_key=api_key,
+)
+
 # -------------------
 # 2. PDF retriever store (per thread)
 # -------------------
